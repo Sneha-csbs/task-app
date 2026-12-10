@@ -1,0 +1,18 @@
+# Build & dependencies
+node_modules/
+dist/
+target/
+maven/taskmanagement/target/
+
+# Crash & replay logs
+hs_err_pid*.log
+replay_pid*.log
+*.log
+
+# Local vector store data
+data/
+
+# IDE
+.vscode/
+.idea/
+*.iml
