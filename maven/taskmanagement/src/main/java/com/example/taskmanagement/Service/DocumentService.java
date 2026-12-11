@@ -99,9 +99,13 @@ public class DocumentService {
         KnowledgeDocument doc = documentRepository.findById(id)
                 .orElseThrow(() -> new DocumentNotFoundException("Document not found with id: " + id));
 
-        FilterExpressionBuilder builder = new FilterExpressionBuilder();
-        vectorStore.delete(builder.eq("documentId", String.valueOf(id)).build());
-        persistVectorStore();
+        try {
+            FilterExpressionBuilder builder = new FilterExpressionBuilder();
+            vectorStore.delete(builder.eq("documentId", String.valueOf(id)).build());
+            persistVectorStore();
+        } catch (UnsupportedOperationException ex) {
+            // SimpleVectorStore in some Spring AI versions does not support filter-based delete
+        }
 
         documentRepository.delete(doc);
     }

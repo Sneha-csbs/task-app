@@ -1,6 +1,7 @@
 package com.example.taskmanagement.Service;
 
 import com.example.taskmanagement.Dto.RagAskResponse;
+import com.example.taskmanagement.Repository.KnowledgeDocumentRepository;
 import org.springframework.ai.chat.client.ChatClient;
 import org.springframework.ai.document.Document;
 import org.springframework.ai.vectorstore.SearchRequest;
@@ -9,6 +10,7 @@ import org.springframework.stereotype.Service;
 
 import java.util.Collections;
 import java.util.List;
+import java.util.Set;
 import java.util.stream.Collectors;
 
 @Service
@@ -16,10 +18,12 @@ public class RagService {
 
     private final VectorStore vectorStore;
     private final ChatClient chatClient;
+    private final KnowledgeDocumentRepository documentRepository;
 
-    public RagService(VectorStore vectorStore, ChatClient.Builder chatClientBuilder) {
+    public RagService(VectorStore vectorStore, ChatClient.Builder chatClientBuilder, KnowledgeDocumentRepository documentRepository) {
         this.vectorStore = vectorStore;
         this.chatClient = chatClientBuilder.build();
+        this.documentRepository = documentRepository;
     }
 
     public RagAskResponse askQuestion(String question) {
@@ -27,13 +31,32 @@ public class RagService {
             throw new IllegalArgumentException("Question must not be empty.");
         }
 
+        Set<String> activeDocumentIds = documentRepository.findAll().stream()
+                .map(doc -> String.valueOf(doc.getId()))
+                .collect(Collectors.toSet());
+
+        if (activeDocumentIds.isEmpty()) {
+            return RagAskResponse.builder()
+                    .answer("The requested information was not found in the uploaded documents.")
+                    .sourceDocuments(Collections.emptyList())
+                    .retrievedContext(Collections.emptyList())
+                    .build();
+        }
+
         List<Document> similarDocuments = vectorStore.similaritySearch(
                 SearchRequest.builder()
                         .query(question)
-                        .topK(4)
-                        .similarityThreshold(0.5)
+                        .topK(8)
+                        .similarityThreshold(0.25)
                         .build()
         );
+
+        if (similarDocuments != null) {
+            similarDocuments = similarDocuments.stream()
+                    .filter(doc -> activeDocumentIds.contains(String.valueOf(doc.getMetadata().get("documentId"))))
+                    .limit(4)
+                    .toList();
+        }
 
         if (similarDocuments == null || similarDocuments.isEmpty()) {
             return RagAskResponse.builder()
